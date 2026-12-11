@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>hx-Simulator</title>
+<style>
+:root{--bg:#0e1c2b;--p:#15263a;--p2:#1b3149;--ink:#e9f1f8;--dim:#93aac1;--b:rgba(146,186,217,.28);--rh:#6fb6e0;--sat:#f2c14e;--h:#d98a5e;--t:#8fd9c4;--pt:#f2545b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 18px 50px}
+h1{margin:0;font-size:1.6rem}h2{font-size:.95rem;margin:16px 0 8px;color:var(--dim);font-weight:600}
+.sub{color:var(--dim);margin:4px 0 18px;max-width:70ch}
+.lay{display:grid;grid-template-columns:380px 1fr;gap:18px;align-items:start}
+@media(max-width:950px){.lay{grid-template-columns:1fr}}
+.panel{background:var(--p);border:1px solid var(--b);border-radius:8px;padding:16px}
+label{font-size:.8rem;color:var(--dim);display:block;margin-bottom:3px}
+input,select{background:var(--p2);border:1px solid var(--b);color:var(--ink);border-radius:5px;padding:6px 7px;font:inherit;font-size:.9rem;width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.proc{border:1px solid var(--b);border-radius:6px;padding:8px;margin-bottom:8px;background:var(--p2)}
+.proc .hd{display:flex;gap:6px;align-items:center;margin-bottom:6px}.proc .hd b{color:var(--pt);min-width:34px}
+.proc .ins{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+button{font:inherit;font-size:.85rem;font-weight:600;border-radius:6px;padding:7px 12px;cursor:pointer;border:1px solid var(--b);background:transparent;color:var(--dim)}
+button.pri{background:var(--rh);color:#0e1c2b;border-color:var(--rh)}button.x{padding:4px 9px;width:auto}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+svg{width:100%;height:auto;display:block}
+table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums}
+th{color:var(--dim);font-weight:600;text-align:right;padding:5px 6px;border-bottom:1px solid var(--b)}td{text-align:right;padding:5px 6px;border-bottom:1px solid rgba(146,186,217,.1)}
+th:first-child,td:first-child{text-align:left}
+.hide #res,.hide #calc{display:none}
+.cs{border:1px solid var(--b);border-radius:6px;margin-top:10px;padding:8px 10px;background:var(--p2)}.cs h3{margin:0 0 6px;font-size:.9rem;color:var(--rh)}
+.sc{overflow-x:auto}table.ct{font-size:.8rem}.ct th,.ct td{text-align:left;padding:4px 8px 4px 0;vertical-align:top}.ct .fm{font-family:ui-monospace,Consolas,monospace;color:var(--dim)}.ct .rs{font-weight:700;color:#8fd9c4;text-align:right;white-space:nowrap;padding-right:0}.ct th:last-child{text-align:right;padding-right:0}.ct .nt{color:var(--dim);font-style:italic}
+#calc summary{cursor:pointer;font-weight:600}#calc details summary{font-weight:500;color:var(--dim);margin-top:8px}
+.gl{stroke:rgba(146,186,217,.1)}.gm{stroke:rgba(146,186,217,.28)}
+.tl{fill:var(--dim);font:11px monospace}
+small{color:var(--dim)}
+@media print{.fm,.rs,.cs h3,.nt,#calc td,#calc th{color:#000!important}.cs{background:#fff}body{background:#fff;color:#000}.panel{background:#fff;border-color:#000}.no-print{display:none!important}.lay{grid-template-columns:1fr}input,select{background:#fff;color:#000;border-color:#999}th,td,.sub,small{color:#000}}
+</style></head><body><div class="wrap">
+<h1>hx-Simulator</h1>
+<p class="sub">Geef de startconditie van de lucht in en voeg daarna luchtbehandelingsprocessen toe, in de volgorde waarin ze doorlopen worden. Elk punt en elk proces wordt getekend in het Mollier h,x-diagram en berekend in de tabellen.</p>
+<div class="lay">
+<div>
+ <div class="panel">
+  <h2 style="margin-top:0">Startpunt (punt 0)</h2>
+  <div class="row"><div><label>Temperatuur T [°C]</label><input id="t0" value="5"></div>
+  <div><label>Tweede grootheid</label><select id="m0"><option value="RH">RH [%]</option><option value="x">x [g/kg]</option><option value="h">h [kJ/kg]</option><option value="Td">Dauwpunt [°C]</option></select></div></div>
+  <div class="row"><div><label>Waarde</label><input id="v0" value="80"></div><div><label>Luchtdebiet [m³/h]</label><input id="V" value="5000"></div></div>
+  <h2>Processen</h2><div id="procs"></div>
+  <div class="bar no-print"><button class="pri" id="add">+ Proces toevoegen</button><button onclick="resetAll()">Reset</button><button onclick="window.print()">Afdrukken</button>
+  <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="hid" style="width:auto"> resultaten verbergen</label></div>
+ </div>
+</div>
+<div>
+ <div class="panel"><svg id="ch" viewBox="0 0 900 570"><g id="st"></g><g id="dy"></g></svg>
+  <small>Schuin Mollier h,x-diagram, p = 101 325 Pa. Blauw: RH 10–90%, geel: 100%, oranje stippel: enthalpie [kJ/kg], groen: isothermen [°C].</small></div>
+ <div class="panel" id="res" style="margin-top:14px"><h2 style="margin-top:0">Punten</h2><div id="tp"></div><h2>Processen</h2><div id="tq"></div></div>
+ <details class="panel" id="calc" style="margin-top:14px"><summary>Formules en berekening per proces</summary><div id="cb" style="margin-top:8px"></div></details>
+</div></div></div>
+<footer style="max-width:1240px;margin:0 auto;padding:0 18px 40px;font-size:.8rem;color:#93aac1;line-height:1.5">Gemaakt in samenwerking met <b>Karel Van der Schueren</b>, met hulp van Claude (Anthropic).<br><b>Bronnen:</b> psychrometrische relaties uit het ASHRAE Handbook &ndash; Fundamentals (Psychrometrics) voor enthalpie en specifiek volume; verzadigingsdruk volgens de Magnus-benadering (Alduchov &amp; Eskridge, 1996); diagramopbouw en voorbeeldlay-out: Mollier h,x-diagram van Systemair; rekenlogica geïnspireerd op de open-source bibliotheek psychrochart (github.com/azogue/psychrochart); opzet van de simulator geïnspireerd op psychrosim.com.</footer>
+<script>
+const P=101325,SC=2.501,TMIN=-10,TMAX=45,XMAX=30,PL=60,PT=34,PW=700,PH=500;
+const pS=T=>610.94*Math.exp(17.625*T/(T+243.04));
+const xRH=(T,RH)=>{const pv=RH/100*pS(T);return 622*pv/(P-pv)};
+const RHx=(T,x)=>{const pv=x/1000*P/(.622+x/1000);return pv/pS(T)*100};
+const H=(T,x)=>1.006*T+x/1000*(2501+1.86*T);
+const TdOf=x=>{const pv=x/1000*P/(.622+x/1000),l=Math.log(pv/610.94);return 243.04*l/(17.625-l)};
+const Tfx=(h,x)=>(h-x/1000*2501)/(1.006+x/1000*1.86);
+const st=(T,x)=>({T,x,h:H(T,x),RH:RHx(T,x),Td:TdOf(x)});
+const vol=s=>.287042*(s.T+273.15)*(1+1.607858*s.x/1000)/(P/1000);
+const num=v=>parseFloat(String(v).replace(',','.'));
+const f=(n,d=1)=>isFinite(n)?n.toFixed(d).replace('.',','):'–';
+const Yof=(T,x)=>T*(1.006+.00186*x);
+const YA=[Yof(TMIN,0),Yof(TMIN,XMAX),Yof(TMAX,0),Yof(TMAX,XMAX)],YMIN=Math.min(...YA),YMAX=Math.max(...YA);
+const px=x=>PL+x/XMAX*PW,py=Y=>PT+PH-(Y-YMIN)/(YMAX-YMIN)*PH;
+const pt=(T,x)=>[px(x),py(Yof(T,x))];
+const D=a=>a.map((p,i)=>(i?'L':'M')+px(p[0]).toFixed(1)+','+py(p[1]).toFixed(1)).join('');
+
+/* statisch diagram */
+(function(){
+ let s='';
+ for(let w=0;w<=XMAX;w++)s+=`<line x1="${px(w)}" y1="${PT}" x2="${px(w)}" y2="${PT+PH}" class="${w%5?'gl':'gm'}"/>`;
+ s+=`<rect x="${PL}" y="${PT}" width="${PW}" height="${PH}" fill="none" stroke="rgba(146,186,217,.4)"/>`;
+ for(let w=0;w<=XMAX;w+=5)s+=`<text x="${px(w)}" y="${PT-8}" class="tl" text-anchor="middle">${w}</text>`;
+ s+=`<text x="${PL+PW/2}" y="${PT-22}" class="tl" text-anchor="middle">x [g/kg]</text>`;
+ const clip=(a)=>a.filter(p=>p[1]>=YMIN-1&&p[1]<=YMAX+1);
+ for(let t=TMIN;t<=TMAX;t+=5){
+  const a=clip([[0,Yof(t,0)],[XMAX,Yof(t,XMAX)]]);if(a.length<2)continue;
+  s+=`<path d="${D(a)}" stroke="#8fd9c4" opacity=".45" fill="none"/><text x="${PL-5}" y="${py(Yof(t,0))+4}" class="tl" text-anchor="end" fill="#8fd9c4">${t}</text>`;}
+ for(let h=-20;h<=120;h+=10){
+  const a=[];for(let x=0;x<=XMAX;x+=.5)a.push([x,h-SC*x]);const c=clip(a);if(c.length<2)continue;
+  const l=c[c.length-1];
+  s+=`<path d="${D(c)}" stroke="#d98a5e" stroke-dasharray="4 3" opacity=".6" fill="none"/><text x="${px(l[0])}" y="${py(l[1])-4}" class="tl" fill="#d98a5e" text-anchor="middle" style="font-size:9px">${h}</text>`;}
+ for(const rh of [10,20,30,40,50,60,70,80,90,100]){
+  const a=[];for(let t=TMIN;t<=TMAX;t+=.5){const x=xRH(t,rh);if(x<=XMAX+1)a.push([x,Yof(t,x)])}
+  s+=`<path d="${D(a)}" stroke="${rh==100?'#f2c14e':'#6fb6e0'}" stroke-width="${rh==100?2.4:1.2}" fill="none"/>`;
+  const l=a[a.length-1];s+=`<text x="${px(l[0])+3}" y="${py(l[1])+3}" class="tl" fill="#6fb6e0" style="font-size:9px">${rh}</text>`;}
+ document.getElementById('st').innerHTML=s;
+})();
+
+/* processen */
+const TYPES={
+ heat:{n:'Verwarmen',l:['naar T [°C]'],d:[22]},
+ cool:{n:'Koelen',l:['naar T [°C]'],d:[12]},
+ adiab:{n:'Adiabatisch bevochtigen',l:['naar RH [%]'],d:[80]},
+ steam:{n:'Stoom bevochtigen',l:['naar RH [%]'],d:[50]},
+ mix:{n:'Mengen met 2e stroom',l:['T2 [°C]','RH2 [%]','aandeel 2 [% massa]'],d:[22,50,30]}
+};
+let procs=[{t:'heat',v:[22]},{t:'steam',v:[50]}];
+function drawProcs(){
+ document.getElementById('procs').innerHTML=procs.map((p,i)=>{
+  const T=TYPES[p.t],hc=p.t=='heat'||p.t=='cool';
+  let labs=T.l;
+  if(hc&&p.m=='P')labs=[p.t=='heat'?'verwarmingsvermogen [kW]':'koelvermogen [kW]'];
+  const md=hc?`<div><label>Ingave</label><select class="md" data-i="${i}"><option value="T"${p.m!='P'?' selected':''}>eindtemperatuur</option><option value="P"${p.m=='P'?' selected':''}>vermogen</option></select></div>`:'';
+  return `<div class="proc"><div class="hd"><b>${i}→${i+1}</b><select data-i="${i}" class="ty">${Object.keys(TYPES).map(k=>`<option value="${k}"${k==p.t?' selected':''}>${TYPES[k].n}</option>`).join('')}</select><button class="x del no-print" data-i="${i}">×</button></div>
+  <div class="ins">${md}${labs.map((l,k)=>`<div><label>${l}</label><input data-i="${i}" data-k="${k}" class="pv" value="${p.v[k]}"></div>`).join('')}</div></div>`}).join('');
+}
+function calcHTML(S,pts,res,extra,mdot){
+ const R=(l,fm,ca,re)=>`<tr><td>${l}</td><td class="fm">${fm}</td><td class="fm">${ca}</td><td class="rs">${re}</td></tr>`;
+ const N=t=>`<tr><td colspan="4" class="nt">${t}</td></tr>`;
+ const C=(t,r)=>`<div class="cs"><h3>${t}</h3><div class="sc"><table class="ct"><tr><th>Grootheid</th><th>Formule</th><th>Invulling</th><th>Resultaat</th></tr>${r}</table></div></div>`;
+ const G=(l,fm)=>`<tr><td>${l}</td><td class="fm">${fm}</td></tr>`;
+ const fx=(n,d=1)=>f(n,d),Z=(T,x)=>`1,006·${fx(T)} + ${fx(x/1000,5)}·(2501 + 1,86·${fx(T)})`;
+ const hF='1,006·T + (x/1000)·(2501 + 1,86·T)',tF='(h − (x/1000)·2501) / (1,006 + (x/1000)·1,86)';
+ const TH=(h,x)=>`(${fx(h)} − ${fx(x/1000,5)}·2501) / (1,006 + ${fx(x/1000,5)}·1,86)`;
+ let o='<details><summary>Algemene formules</summary><div class="sc"><table class="ct"><tr><th>Grootheid</th><th>Formule</th></tr>'+
+  G('Verzadigingsdruk p<sub>s</sub> [Pa]','610,94·exp(17,625·T / (T + 243,04))')+
+  G('Dampdruk p<sub>v</sub> [Pa]','RH · p<sub>s</sub>(T)')+
+  G('Vochtgehalte x [g/kg]','622·p<sub>v</sub> / (p − p<sub>v</sub>), p = 101 325 Pa')+
+  G('Relatieve vochtigheid RH','p<sub>v</sub> / p<sub>s</sub>(T), met p<sub>v</sub> = p·(x/1000) / (0,622 + x/1000)')+
+  G('Enthalpie h [kJ/kg]',hF)+G('Temperatuur uit h en x',tF)+
+  G('Dauwpunt T<sub>dauw</sub> [°C]','243,04·ln(p<sub>v</sub>/610,94) / (17,625 − ln(p<sub>v</sub>/610,94))')+
+  G('Specifiek volume v [m³/kg]','0,287042·(T + 273,15)·(1 + 1,607858·x/1000) / (p/1000)')+
+  G('Massadebiet ṁ [kg/s]','V / 3600 / v')+G('Vermogen P [kW]','ṁ · Δh')+G('Water [kg/h]','ṁ · Δx / 1000 · 3600')+'</table></div></details>';
+ const s0=pts[0],ps0=pS(S.T0);let r0='';
+ if(S.m=='RH'){const pv=S.v/100*ps0;
+  r0+=R('Verzadigingsdruk p<sub>s</sub>','610,94·exp(17,625·T / (T + 243,04))',`610,94·exp(17,625·${fx(S.T0)} / (${fx(S.T0)} + 243,04))`,`${fx(ps0,0)} Pa`)+
+   R('Dampdruk p<sub>v</sub>','RH · p<sub>s</sub>',`${fx(S.v,0)}% · ${fx(ps0,0)}`,`${fx(pv,0)} Pa`)+
+   R('Vochtgehalte x','622·p<sub>v</sub> / (p − p<sub>v</sub>)',`622·${fx(pv,0)} / (101325 − ${fx(pv,0)})`,`${fx(s0.x,2)} g/kg`)}
+ else if(S.m=='x')r0+=R('Vochtgehalte x','gegeven','',`${fx(s0.x,2)} g/kg`);
+ else if(S.m=='h')r0+=R('Vochtgehalte x','(h − 1,006·T)·1000 / (2501 + 1,86·T)',`(${fx(S.v)} − 1,006·${fx(S.T0)})·1000 / (2501 + 1,86·${fx(S.T0)})`,`${fx(s0.x,2)} g/kg`);
+ else r0+=R('Vochtgehalte x','x<sub>sat</sub>(T<sub>dauw</sub>)',`x<sub>sat</sub>(${fx(S.v)} °C)`,`${fx(s0.x,2)} g/kg`);
+ r0+=R('Enthalpie h',hF,Z(s0.T,s0.x),`${fx(s0.h)} kJ/kg`)+
+  R('Relatieve vochtigheid RH','p<sub>v</sub> / p<sub>s</sub>','',`${fx(s0.RH,0)}%`)+
+  R('Dauwpunt T<sub>dauw</sub>','omgekeerde Magnus, uit p<sub>v</sub>','',`${fx(s0.Td)} °C`)+
+  R('Specifiek volume v','0,287042·(T + 273,15)·(1 + 1,607858·x/1000) / (p/1000)',`0,287042·(${fx(s0.T)} + 273,15)·(1 + 1,607858·${fx(s0.x,2)}/1000) / 101,325`,`${fx(vol(s0),3)} m³/kg`)+
+  R('Massadebiet ṁ','V / 3600 / v',`${fx(num(V.value),0)} / 3600 / ${fx(vol(s0),3)}`,`${fx(mdot,3)} kg/s`);
+ o+=C('Startpunt (punt 0)',r0);
+ res.forEach((r,i)=>{
+  const A=r.s0,B=r.n,p=r.p,a=r.a,j=i+1;let q='';
+  const dH=R('Δh',`h<sub>${j}</sub> − h<sub>${i}</sub>`,`${fx(B.h)} − ${fx(A.h)}`,`${fx(r.dh)} kJ/kg`);
+  const PW=R('Vermogen P','ṁ · Δh',`${fx(mdot,3)} · ${fx(r.dh)}`,`${fx(r.P)} kW`);
+  const W=R('Toegevoegd water','ṁ · Δx / 1000 · 3600',`${fx(mdot,3)} · (${fx(B.x,2)} − ${fx(A.x,2)}) / 1000 · 3600`,`${fx(mdot*(B.x-A.x)/1000*3600,1)} kg/h`);
+  if(p.t=='heat'){
+   if(p.m=='P')q+=R('Δh','P / ṁ',`${fx(a[0])} / ${fx(mdot,3)}`,`${fx(a[0]/mdot)} kJ/kg`)+R(`Enthalpie h<sub>${j}</sub>`,`h<sub>${i}</sub> + Δh`,`${fx(A.h)} + ${fx(a[0]/mdot)}`,`${fx(B.h)} kJ/kg`)+R('Vochtgehalte x','constant','',`${fx(A.x,2)} g/kg`)+R(`Temperatuur T<sub>${j}</sub>`,tF,TH(B.h,A.x),`${fx(B.T)} °C`);
+   else q+=R('Vochtgehalte x','constant','',`${fx(A.x,2)} g/kg`)+R(`Temperatuur T<sub>${j}</sub>`,'gegeven','',`${fx(B.T)} °C`)+R(`Enthalpie h<sub>${j}</sub>`,hF,Z(B.T,B.x),`${fx(B.h)} kJ/kg`)+dH;
+   q+=PW;
+  }else if(p.t=='cool'){
+   if(p.m=='P')q+=R('Δh','−P / ṁ',`−${fx(a[0])} / ${fx(mdot,3)}`,`${fx(-a[0]/mdot)} kJ/kg`)+R(`Enthalpie h<sub>${j}</sub>`,`h<sub>${i}</sub> + Δh`,`${fx(A.h)} − ${fx(a[0]/mdot)}`,`${fx(A.h-a[0]/mdot)} kJ/kg`);
+   if(r.cond>0){
+    q+=N(`Eindtemperatuur onder het dauwpunt (${fx(A.Td)} °C): condensatie. De lucht koelt eerst bij constante x tot het dauwpunt en volgt daarna de verzadigingslijn (RH = 100%).`)+
+     R(`Temperatuur T<sub>${j}</sub>`,p.m=='P'?`iteratief: h(T, x<sub>sat</sub>(T)) = h<sub>${j}</sub>`:'gegeven','',`${fx(B.T)} °C`)+
+     R(`Vochtgehalte x<sub>${j}</sub>`,'x<sub>sat</sub>(T)','',`${fx(B.x,2)} g/kg`)+
+     R('Condensaat',`ṁ · (x<sub>${i}</sub> − x<sub>${j}</sub>) / 1000 · 3600`,`${fx(mdot,3)} · (${fx(A.x,2)} − ${fx(B.x,2)}) / 1000 · 3600`,`${fx(r.cond,1)} kg/h`);
+   }else{
+    q+=R('Vochtgehalte x','constant (geen condensatie)','',`${fx(A.x,2)} g/kg`)+(p.m=='P'?R(`Temperatuur T<sub>${j}</sub>`,tF,TH(B.h,A.x),`${fx(B.T)} °C`):R(`Temperatuur T<sub>${j}</sub>`,'gegeven','',`${fx(B.T)} °C`));
+   }
+   q+=dH+PW+N(r.cond>0?'Negatief vermogen = koelvermogen. Enthalpie van het condenswater is verwaarloosd.':'Negatief vermogen = koelvermogen.');
+  }else if(p.t=='adiab'){
+   q+=R('Enthalpie h','constant','',`${fx(A.h)} kJ/kg`)+
+    R(`Temperatuur T<sub>${j}</sub>`,`iteratief: RH(T, h) = ${fx(a[0],0)}%`,'',`${fx(B.T)} °C`)+
+    R(`Vochtgehalte x<sub>${j}</sub>`,'(h − 1,006·T)·1000 / (2501 + 1,86·T)',`(${fx(A.h)} − 1,006·${fx(B.T)})·1000 / (2501 + 1,86·${fx(B.T)})`,`${fx(B.x,2)} g/kg`)+W;
+  }else if(p.t=='steam'){
+   q+=R('Temperatuur T','constant','',`${fx(A.T)} °C`)+
+    R('Dampdruk p<sub>v</sub>','RH · p<sub>s</sub>(T)',`${fx(a[0],0)}% · ${fx(pS(A.T),0)}`,`${fx(a[0]/100*pS(A.T),0)} Pa`)+
+    R(`Vochtgehalte x<sub>${j}</sub>`,'622·p<sub>v</sub> / (p − p<sub>v</sub>)',`622·${fx(a[0]/100*pS(A.T),0)} / (101325 − ${fx(a[0]/100*pS(A.T),0)})`,`${fx(B.x,2)} g/kg`)+W+dH+PW;
+  }else{
+   const e=extra.find(z=>z.i==i),S2=e.s2,fr=a[2]/100;
+   q+=R('Stroom 2: x<sub>2</sub>','622·p<sub>v</sub> / (p − p<sub>v</sub>)',`T<sub>2</sub> = ${fx(a[0])} °C, RH<sub>2</sub> = ${fx(a[1],0)}%`,`${fx(S2.x,2)} g/kg`)+
+    R('Stroom 2: h<sub>2</sub>',hF,Z(S2.T,S2.x),`${fx(S2.h)} kJ/kg`)+
+    R('Aandeel stroom 2 (f)','massadebiet droge lucht','',`${fx(a[2],0)}%`)+
+    R('Vochtgehalte x<sub>m</sub>',`(1 − f)·x<sub>${i}</sub> + f·x<sub>2</sub>`,`${fx(1-fr,2)}·${fx(A.x,2)} + ${fx(fr,2)}·${fx(S2.x,2)}`,`${fx(B.x,2)} g/kg`)+
+    R('Enthalpie h<sub>m</sub>',`(1 − f)·h<sub>${i}</sub> + f·h<sub>2</sub>`,`${fx(1-fr,2)}·${fx(A.h)} + ${fx(fr,2)}·${fx(S2.h)}`,`${fx(B.h)} kJ/kg`)+
+    R('Temperatuur T<sub>m</sub>',tF,TH(B.h,B.x),`${fx(B.T)} °C`)+
+    R('Relatieve vochtigheid RH','p<sub>v</sub> / p<sub>s</sub>','',`${fx(B.RH,0)}%`);
+  }
+  o+=C(`Proces ${i}→${j} · ${TYPES[p.t].n}`,q);
+ });
+ return o;
+}
+function run(){
+ const T0=num(t0.value),v=num(v0.value),m=m0.value;
+ let x;
+ if(m=='RH')x=xRH(T0,v);else if(m=='x')x=v;else if(m=='h')x=(v-1.006*T0)*1000/(2501+1.86*T0);else x=xRH(v,100);
+ let s=st(T0,x);const pts=[s],paths=[],res=[],extra=[];
+ const mdot=num(V.value)/3600/vol(s); // kg droge lucht / s
+ procs.forEach(p=>{
+  const a=p.v.map(num);let n,path=[[s.T,s.x]],cond=0;
+  if(p.t=='heat'){const Te=p.m=='P'?Tfx(s.h+a[0]/mdot,s.x):a[0];n=st(Te,s.x);path.push([n.T,n.x])}
+  else if(p.t=='cool'){
+   let Te=a[0],hn=null;
+   if(p.m=='P'){hn=s.h-a[0]/mdot;Te=Tfx(hn,s.x)}
+   if(Te<s.Td){
+    if(hn!==null){let lo=-40,hi=s.Td;for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(H(mid,xRH(mid,100))>hn)hi=mid;else lo=mid}Te=(lo+hi)/2}
+    path.push([s.Td,s.x]);for(let t=s.Td-.5;t>Te;t-=.5)path.push([t,xRH(t,100)]);
+    const xs=xRH(Te,100);n=st(Te,xs);path.push([n.T,n.x]);cond=(s.x-xs)/1000*mdot*3600}
+   else{n=st(Te,s.x);path.push([n.T,n.x])}}
+  else if(p.t=='adiab'){
+   const xh=T=>(s.h-1.006*T)*1000/(2501+1.86*T);let lo=-30,hi=s.T;
+   for(let i=0;i<60;i++){const mid=(lo+hi)/2;if(RHx(mid,xh(mid))>a[0])lo=mid;else hi=mid}
+   const T=(lo+hi)/2;n=st(T,xh(T));path.push([n.T,n.x])}
+  else if(p.t=='steam'){const xn=Math.max(s.x,xRH(s.T,a[0]));n=st(s.T,xn);path.push([n.T,n.x]);cond=-(xn-s.x)/1000*mdot*3600}
+  else{
+   const s2=st(a[0],xRH(a[0],a[1])),fr=a[2]/100,xm=(1-fr)*s.x+fr*s2.x,hm=(1-fr)*s.h+fr*s2.h;
+   n=st(Tfx(hm,xm),xm);path.push([n.T,n.x]);extra.push({i:res.length,s2,n})}
+  const dh=n.h-s.h;res.push({p,dT:n.T-s.T,dx:n.x-s.x,dh,P:p.t=='mix'?NaN:mdot*dh,cond,s0:s,n,a});
+  paths.push(path);pts.push(n);s=n;});
+ // tabellen
+ tp.innerHTML=`<table><tr><th>Punt</th><th>T [°C]</th><th>RH [%]</th><th>x [g/kg]</th><th>h [kJ/kg]</th><th>T dauw [°C]</th></tr>`+
+  pts.map((q,i)=>`<tr><td>${i}</td><td>${f(q.T)}</td><td>${f(q.RH,0)}</td><td>${f(q.x)}</td><td>${f(q.h)}</td><td>${f(q.Td)}</td></tr>`).join('')+extra.map(e=>`<tr style="color:#8fb8f2"><td>2e stroom ${e.i}→${e.i+1}</td><td>${f(e.s2.T)}</td><td>${f(e.s2.RH,0)}</td><td>${f(e.s2.x)}</td><td>${f(e.s2.h)}</td><td>${f(e.s2.Td)}</td></tr>`).join('')+`</table><small>Debiet start: ${f(num(V.value),0)} m³/h = ${f(mdot*3600,0)} kg droge lucht/h (ṁ = ${f(mdot,3)} kg/s)</small>${pts.some(q=>q.RH>100.5)?'<br><small style="color:#f2757d">Let op: RH &gt; 100% betekent mist: het punt ligt in werkelijkheid op de verzadigingslijn met condensaat.</small>':''}`;
+ tq.innerHTML=`<table><tr><th>Proces</th><th>ΔT [K]</th><th>Δx [g/kg]</th><th>Δh [kJ/kg]</th><th>Vermogen [kW]</th><th>Water [kg/h]</th></tr>`+
+  res.map((r,i)=>`<tr><td>${i}→${i+1} ${TYPES[r.p.t].n}</td><td>${f(r.dT)}</td><td>${f(r.dx)}</td><td>${f(r.dh)}</td><td>${f(r.P)}</td><td>${r.cond?f(r.cond,1):'–'}</td></tr>`).join('')+`</table><small>Vermogen = ṁ·Δh (positief = toegevoegd). Mengen: het mengpunt ligt op de rechte lijn tussen beide stromen, verdeeld volgens het massadebiet droge lucht. Water: positief = condensaat dat wordt afgevoerd (koelen), negatief = water dat wordt toegevoegd (stoombevochtiging).</small>`;
+ if(!res.length)tq.innerHTML='<small>Nog geen processen toegevoegd: enkel de startconditie wordt getoond.</small>';
+ cb.innerHTML=calcHTML({T0,v,m},pts,res,extra,mdot);
+ // overlay
+ let o='';
+ paths.forEach(a=>{o+=`<path d="${D(a.map(q=>[q[1],Yof(q[0],q[1])]))}" stroke="#f2545b" stroke-width="2.4" fill="none"/>`});
+ extra.forEach(e=>{const A=pt(e.n.T,e.n.x),B=pt(e.s2.T,e.s2.x);o+=`<path d="M${A[0]},${A[1]}L${B[0]},${B[1]}" stroke="#8fb8f2" stroke-width="2" stroke-dasharray="6 4" fill="none"/><circle cx="${B[0]}" cy="${B[1]}" r="5" fill="none" stroke="#8fb8f2" stroke-width="2.4"/><text x="${B[0]+8}" y="${B[1]-8}" fill="#8fb8f2" style="font:bold 12px sans-serif">2e stroom ${e.i}→${e.i+1}</text>`});
+ pts.forEach((q,i)=>{const [X,Y]=pt(q.T,q.x);o+=`<circle cx="${X}" cy="${Y}" r="5" fill="#f2545b"/><text x="${X+8}" y="${Y-8}" fill="#fff" font="" style="font:bold 13px sans-serif">${i}</text>`});
+ dy.innerHTML=o;
+}
+document.getElementById('procs').addEventListener('input',e=>{
+ if(e.target.classList.contains('pv')){procs[e.target.dataset.i].v[e.target.dataset.k]=e.target.value;run()}});
+document.getElementById('procs').addEventListener('change',e=>{
+ if(e.target.classList.contains('ty')){const i=e.target.dataset.i;procs[i]={t:e.target.value,v:[...TYPES[e.target.value].d],m:'T'};drawProcs();run()}
+ if(e.target.classList.contains('md')){const i=e.target.dataset.i,p=procs[i];p.m=e.target.value;p.v=[p.m=='P'?20:TYPES[p.t].d[0]];drawProcs();run()}});
+document.getElementById('procs').addEventListener('click',e=>{
+ if(e.target.classList.contains('del')){procs.splice(e.target.dataset.i,1);drawProcs();run()}});
+document.getElementById('add').onclick=()=>{procs.push({t:'heat',v:[...TYPES.heat.d],m:'T'});drawProcs();run()};
+['t0','m0','v0','V'].forEach(id=>document.getElementById(id).addEventListener('input',run));
+document.getElementById('hid').onchange=e=>document.querySelector('.wrap').classList.toggle('hide',e.target.checked);
+function resetAll(){t0.value='5';m0.value='RH';v0.value='80';V.value='5000';hid.checked=false;document.querySelector('.wrap').classList.remove('hide');procs=[];drawProcs();run()}
+drawProcs();run();
+</script></body></html>
